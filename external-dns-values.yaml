@@ -1,0 +1,24 @@
+provider:
+  name: google
+extraArgs:
+  - --google-project=metalbear-dns
+  - --google-zone-visibility=public
+policy: upsert-only
+registry: txt
+txtOwnerId: loan-chaos-demo-civo-arsh
+domainFilters:
+  - metalbear.dev
+sources:
+  - service
+  - ingress
+env:
+  - name: GOOGLE_APPLICATION_CREDENTIALS
+    value: /etc/secrets/service-account/credentials.json
+extraVolumes:
+  - name: google-service-account
+    secret:
+      secretName: external-dns-gcp
+extraVolumeMounts:
+  - name: google-service-account
+    mountPath: /etc/secrets/service-account/
+    readOnly: true

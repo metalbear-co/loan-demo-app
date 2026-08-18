@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: application-service
+  namespace: loan-demo
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: arsh-staging.metalbear.dev
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - arsh-staging.metalbear.dev
+      secretName: arsh-staging-tls
+  rules:
+    - host: arsh-staging.metalbear.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: application-service
+                port:
+                  number: 3000

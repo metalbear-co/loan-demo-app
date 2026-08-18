@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: credit-check-service
+  namespace: loan-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: credit-check-service
+  template:
+    metadata:
+      labels:
+        app: credit-check-service
+    spec:
+      containers:
+        - name: credit-check-service
+          image: credit-check-service:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: DB_HOST
+              value: postgres
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: postgres
+            - name: DB_PASSWORD
+              value: postgres
+            - name: DB_NAME
+              value: credit
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: credit-check-service
+  namespace: loan-demo
+spec:
+  selector:
+    app: credit-check-service
+  ports:
+    - port: 8080
+      targetPort: 8080

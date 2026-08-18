@@ -1,0 +1,14 @@
+{
+  "name": "postgres latency (target credit-check-service's own DB call)",
+  "priority": 0,
+  "selector": {
+    "upstream": "postgres.loan-demo.svc.cluster.local:5432",
+    "percentage": 100
+  },
+  "effect": {
+    "latency": {
+      "read_ms": 5000,
+      "write_ms": 0
+    }
+  }
+}

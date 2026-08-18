@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: loan-demo
+
+resources:
+  - namespace.yaml
+  - postgres-init-configmap.yaml
+  - postgres.yaml
+  - redis.yaml
+  - redis-seed-job.yaml
+  - credit-check-service.yaml
+  - fraud-check-service.yaml
+  - application-service.yaml
+  - ingress.yaml
+
+images:
+  - name: credit-check-service
+    newName: docker.io/rinkiyakedad/loan-chaos-demo-credit-check-service
+    newTag: latest
+  - name: fraud-check-service
+    newName: docker.io/rinkiyakedad/loan-chaos-demo-fraud-check-service
+    newTag: latest
+  - name: application-service
+    newName: docker.io/rinkiyakedad/loan-chaos-demo-application-service
+    newTag: latest

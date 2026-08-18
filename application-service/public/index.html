@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Loan Application</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 480px;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        color: #1a1a1a;
+      }
+      h1 {
+        font-size: 1.4rem;
+      }
+      label {
+        display: block;
+        margin-top: 1rem;
+        font-size: 0.9rem;
+        color: #444;
+      }
+      input {
+        width: 100%;
+        padding: 0.5rem;
+        margin-top: 0.25rem;
+        font-size: 1rem;
+        box-sizing: border-box;
+      }
+      button {
+        margin-top: 1.5rem;
+        padding: 0.6rem 1.2rem;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+      #result {
+        margin-top: 1.5rem;
+        padding: 1rem;
+        border-radius: 6px;
+        display: none;
+        white-space: pre-wrap;
+        font-family: ui-monospace, monospace;
+        font-size: 0.85rem;
+      }
+      #result.approved {
+        background: #e6f6ea;
+        border: 1px solid #34a853;
+        display: block;
+      }
+      #result.denied {
+        background: #fdeceb;
+        border: 1px solid #ea4335;
+        display: block;
+      }
+      #result.error {
+        background: #fdeceb;
+        border: 1px solid #ea4335;
+        display: block;
+      }
+      #waiting {
+        margin-top: 1rem;
+        color: #666;
+        font-size: 0.9rem;
+        display: none;
+      }
+      small {
+        color: #777;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Slow Loan Application</h1>
+    <p>
+      <small>
+        Approval depends on credit score, fraud risk, and requested amount:
+        score ≥750 → up to $50,000, ≥650 → up to $15,000, ≥550 → up to $5,000,
+        below that → $0. Medium fraud risk halves the cap, high risk denies
+        outright.<br />
+        Try id_number 1001 (score 720, low risk), 1002 (score 580, low risk),
+        1003 (score 700, high risk), 1004 (score 810, low risk), or 1005 (score
+        780, medium risk — high score, but capped at $25,000 instead of $50,000)
+        — then vary the amount to see the decision change.
+      </small>
+    </p>
+
+    <form id="apply-form">
+      <label
+        >ID number
+        <input type="text" name="id_number" required placeholder="1001" />
+      </label>
+      <label
+        >Name
+        <input type="text" name="name" required placeholder="Alice Chen" />
+      </label>
+      <label
+        >Requested amount ($)
+        <input type="number" name="amount" required placeholder="15000" />
+      </label>
+      <button type="submit">Apply</button>
+    </form>
+
+    <div id="waiting">
+      Waiting for a decision&hellip; (<span id="elapsed">0</span>s)
+    </div>
+    <div id="result"></div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

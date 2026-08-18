@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: application-service
+  namespace: loan-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: application-service
+  template:
+    metadata:
+      labels:
+        app: application-service
+    spec:
+      containers:
+        - name: application-service
+          image: application-service:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: CREDIT_SERVICE_URL
+              value: http://credit-check-service:8080
+            - name: FRAUD_SERVICE_URL
+              value: http://fraud-check-service:8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: application-service
+  namespace: loan-demo
+spec:
+  selector:
+    app: application-service
+  ports:
+    - port: 3000
+      targetPort: 3000

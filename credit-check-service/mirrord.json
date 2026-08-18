@@ -1,0 +1,14 @@
+{
+  "target": {
+    "namespace": "loan-demo",
+    "path": {
+      "deployment": "credit-check-service"
+    }
+  },
+  "feature": {
+    "network": {
+      "outgoing": true,
+      "dns": true
+    }
+  }
+}

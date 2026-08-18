@@ -1,0 +1,14 @@
+{
+  "name": "fraud-check-service intermittent latency",
+  "priority": 0,
+  "selector": {
+    "upstream": "fraud-check-service.loan-demo.svc.cluster.local:8000",
+    "percentage": 30
+  },
+  "effect": {
+    "latency": {
+      "read_ms": 8000,
+      "write_ms": 0
+    }
+  }
+}
