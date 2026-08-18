@@ -57,29 +57,34 @@ open http://localhost:3000
 
 This just proves the app works end to end before you deal with the cluster.
 
-## Deploy to your Civo cluster
+## Deploy to a cluster
 
-1. Build and push each image to a registry your cluster can pull from, then point `k8s/kustomization.yaml`'s `images:` section at it (or `newTag`/`newName` overrides per image):
+Any Kubernetes cluster works, including a local kind cluster. The chaos scenarios below do not need the Ingress or an ingress controller, because you reach the app through the local process rather than through the cluster.
 
-   ```bash
-   for svc in credit-check-service fraud-check-service application-service; do
-     docker build -t <registry>/<you>/loan-chaos-demo-$svc:latest ./$svc
-     docker push <registry>/<you>/loan-chaos-demo-$svc:latest
-   done
-   ```
-
-2. Deploy:
+1. Deploy. The images referenced by `k8s/kustomization.yaml` are already published, so this works without building anything:
 
    ```bash
    kubectl apply -k k8s/
    kubectl -n loan-demo get pods -w
    ```
 
-   Postgres seeds itself automatically on first boot (`/docker-entrypoint-initdb.d`). Redis is seeded by the `redis-seed` Job — if it errors because Redis wasn't ready yet, just re-run it:
+   Postgres seeds itself automatically on first boot (`/docker-entrypoint-initdb.d`). Redis is seeded by the `redis-seed` Job. If it errors because Redis wasn't ready yet, just re-run it:
 
    ```bash
    kubectl -n loan-demo delete job redis-seed
    kubectl apply -n loan-demo -f k8s/redis-seed-job.yaml
+   ```
+
+2. Only if you change service code, or your nodes are arm64: build and push your own images, then point `k8s/kustomization.yaml`'s `images:` section at them. The published images are `linux/amd64`, so on an arm64 cluster (including kind on an Apple Silicon Mac) build locally instead:
+
+   ```bash
+   for svc in credit-check-service fraud-check-service application-service; do
+     docker build -t loan-chaos-demo-$svc:local ./$svc
+   done
+   # for kind, load them into the node rather than pushing to a registry:
+   for svc in credit-check-service fraud-check-service application-service; do
+     kind load docker-image loan-chaos-demo-$svc:local
+   done
    ```
 
 ## Running the chaos scenarios
@@ -92,23 +97,46 @@ npm install
 mirrord exec -f mirrord.json -- npm run dev
 ```
 
-It prints a session ID — export it:
+Every chaos command needs the session ID. mirrord prints it when it is attached to a terminal, but not when output is piped or when the session is started from an IDE, so the reliable way to get it is:
 
 ```bash
-export SESSION_ID='<session id from output>'
+mirrord session list
+```
+
+Export it:
+
+```bash
+export SESSION_ID='<session id>'
 ```
 
 Open `http://localhost:3000` and submit a known id_number (e.g. `1001`) to confirm the baseline works.
 
 ### 1. The resilient path
 
-Break `credit-check-service`'s connection outright:
+Slow `credit-check-service` down, but stay inside what `getCreditScore` is built to absorb:
 
 ```bash
 mirrord chaos add -s $SESSION_ID -f ../chaos-rules/01-credit-check-resilient.json
 ```
 
-Submit the form again. It still succeeds, just slower — watch `application-service`'s console log the retry attempts, or check `mirrord ui` for the traffic. Remove the rule when done:
+Submit the form again. It still succeeds, just slower, because 1200ms per read sits under the client's 2s per-attempt timeout. Watch `application-service`'s console, or check `mirrord ui` for the traffic.
+
+Now push the same dependency past what any retry policy can absorb:
+
+```bash
+mirrord chaos delete -s $SESSION_ID
+mirrord chaos add -s $SESSION_ID -f ../chaos-rules/05-credit-check-total-outage.json
+```
+
+Submit the form again and it fails in well under a second:
+
+```json
+{"error":"credit-check-service unreachable after 3 attempts: fetch failed"}
+```
+
+This is worth sitting with. Retries only buy you anything against a fault that is intermittent. Against a dependency that is 100% down, three attempts with backoff produce the same failure the first attempt would have, slightly later. Retry logic is not a substitute for a fallback.
+
+Remove the rule when done:
 
 ```bash
 mirrord chaos delete -s $SESSION_ID
@@ -122,31 +150,44 @@ Add heavy latency to `fraud-check-service` instead:
 mirrord chaos add -s $SESSION_ID -f ../chaos-rules/02-fraud-check-hang.json
 ```
 
-Submit the form. It just spins — no error, no timeout, nothing, because `getFraudRisk` never bounded the call. Same category of fault as scenario 1, opposite outcome, because this call path isn't defended.
+Submit the form. It just spins, no error, no timeout, nothing, because `getFraudRisk` never bounded the call. Same category of fault as scenario 1, opposite outcome, because this call path isn't defended.
 
-### 3. Partial failure (stretch)
+### 3. Partial failure
 
-Swap in `chaos-rules/03-fraud-check-partial.json` (same latency, `percentage: 30`) to show it's not all-or-nothing: most applications still go through fine, roughly 1 in 3 silently hangs — a much harder bug to notice without deliberately testing for it.
+Swap in `chaos-rules/03-fraud-check-partial.json` (same latency, `percentage: 30`) to show it's not all-or-nothing. Submit the form a dozen times: some applications go through instantly and some hang for eight seconds or more, with nothing in the request to tell you which you're about to get. That is a far harder bug to notice than a service that is simply down, and the reason it is worth testing for deliberately.
 
-### 4. Bonus — chaos at a different layer
+### 4. Bonus: chaos at a different layer
 
-Chaos rules only affect the mirrord target's own outgoing connections. To prove that, stop the `application-service` session and instead mirror `credit-check-service` directly:
+Chaos rules only affect the outgoing connections of the process you are running under mirrord. To see that, stop the `application-service` session and run `credit-check-service` locally instead:
 
 ```bash
 cd ../credit-check-service
 mirrord exec -f mirrord.json -- go run main.go
 ```
 
-Export the new session ID, then target Postgres itself:
+Get the new session ID with `mirrord session list`, then target Postgres:
 
 ```bash
 mirrord chaos add -s $SESSION_ID -f ../chaos-rules/04-postgres-latency-bonus.json
 ```
 
-Hit `credit-check-service` directly (`curl localhost:8080/credit/1001`), or submit the form again through the in-cluster `application-service` — either way, `credit-check-service`'s query to Postgres is now slow. Since `application-service`'s call to `credit-check-service` still has its own 2s timeout + retries, the top-level request should still recover, even though the fault is now two hops away from where you're looking. This is the point: chaos testing isn't tied to whichever service happens to be "front door" — you can drop it in at any hop and test that hop's own dependency in isolation.
+Hit your local `credit-check-service` directly and the Postgres query is now slow:
+
+```bash
+curl localhost:8080/credit/1001
+```
+
+Submit the form through `application-service` at the same time and it returns at full speed, completely unaffected. That is the point of the scenario. The rule is scoped to the one process you attached it to, so the in-cluster `credit-check-service` that `application-service` actually calls never sees the fault. Chaos testing here is not tied to whichever service happens to be the front door: you can drop it in at any hop, and it stays contained to your own session while you do.
 
 Clean up rules any time with:
 
 ```bash
 mirrord chaos delete -s $SESSION_ID
 ```
+
+## Rule semantics worth knowing
+
+Two things about how rules are evaluated will otherwise look like bugs:
+
+- **Latency is applied per read, not per request.** A rule with `read_ms: 1200` does not add 1.2s to a request. A request that performs several reads pays the latency on each one, so `read_ms: 5000` against the Postgres call in scenario 4 lands at roughly 10s in practice. Set the number by measuring the effect you want, not by arithmetic.
+- **`percentage` applies per matched connection, not per request.** A rule at `percentage: 30` affects noticeably more than 30% of requests when a request opens more than one matching connection. In scenario 3 it works out closer to half.

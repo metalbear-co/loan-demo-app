@@ -1,14 +1,13 @@
 {
-  "name": "credit-check-service connection reset",
+  "name": "credit-check-service latency within the retry budget",
   "priority": 0,
   "selector": {
     "upstream": "credit-check-service.loan-demo.svc.cluster.local:8080",
     "percentage": 100
   },
   "effect": {
-    "connection_error": {
-      "type": "reset",
-      "after_ms": 0
+    "latency": {
+      "read_ms": 1200
     }
   }
 }
