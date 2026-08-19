@@ -20,12 +20,16 @@ export interface CreditScore {
  * get through. A dependency that fails every attempt still surfaces as an
  * error here, just later, which is the limit of what retries can do.
  */
-export async function getCreditScore(idNumber: string): Promise<CreditScore | null> {
+export async function getCreditScore(
+  idNumber: string,
+  forwardHeaders: Record<string, string> = {}
+): Promise<CreditScore | null> {
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       const res = await fetch(`${CREDIT_SERVICE_URL}/credit/${idNumber}`, {
+        headers: forwardHeaders,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
 

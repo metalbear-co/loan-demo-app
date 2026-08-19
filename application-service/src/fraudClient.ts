@@ -10,8 +10,11 @@ export interface FraudRisk {
  * call just waits as long as it takes - the missing safety net here is at
  * the UI layer (see public/index.html), not this client.
  */
-export async function getFraudRisk(idNumber: string): Promise<FraudRisk | null> {
-  const res = await fetch(`${FRAUD_SERVICE_URL}/fraud/${idNumber}`);
+export async function getFraudRisk(
+  idNumber: string,
+  forwardHeaders: Record<string, string> = {}
+): Promise<FraudRisk | null> {
+  const res = await fetch(`${FRAUD_SERVICE_URL}/fraud/${idNumber}`, { headers: forwardHeaders });
 
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`fraud-check-service responded ${res.status}`);

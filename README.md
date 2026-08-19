@@ -156,28 +156,43 @@ Submit the form. It just spins, no error, no timeout, nothing, because `getFraud
 
 Swap in `chaos-rules/03-fraud-check-partial.json` (same latency, `percentage: 30`) to show it's not all-or-nothing. Submit the form a dozen times: some applications go through instantly and some hang for eight seconds or more, with nothing in the request to tell you which you're about to get. That is a far harder bug to notice than a service that is simply down, and the reason it is worth testing for deliberately.
 
-### 4. Bonus: chaos at a different layer
+### 4. Chaos at a hop you are not running
 
-Chaos rules only affect the outgoing connections of the process you are running under mirrord. To see that, stop the `application-service` session and run `credit-check-service` locally instead:
+Chaos rules apply to the outgoing connections of the process you attach them to, and a session can reach further than the one service you started. Stop the `application-service` session and run `credit-check-service` locally instead:
 
 ```bash
 cd ../credit-check-service
 mirrord exec -f mirrord.json -- go run main.go
 ```
 
-Get the new session ID with `mirrord session list`, then target Postgres:
+Get the new session ID with `mirrord session list`, then slow down that service's own Postgres query:
 
 ```bash
 mirrord chaos add -s $SESSION_ID -f ../chaos-rules/04-postgres-latency-bonus.json
 ```
 
-Hit your local `credit-check-service` directly and the Postgres query is now slow:
+Now send a loan application through the cluster, carrying your session header:
 
 ```bash
-curl localhost:8080/credit/1001
+kubectl -n loan-demo port-forward svc/application-service 3001:3000
 ```
 
-Submit the form through `application-service` at the same time and it returns at full speed, completely unaffected. That is the point of the scenario. The rule is scoped to the one process you attached it to, so the in-cluster `credit-check-service` that `application-service` actually calls never sees the fault. Chaos testing here is not tied to whichever service happens to be the front door: you can drop it in at any hop, and it stays contained to your own session while you do.
+```bash
+curl -X POST localhost:3001/apply \
+  -H 'Content-Type: application/json' \
+  -H "baggage: mirrord-session=$USER" \
+  -d '{"id_number":"1001","amount":10000}'
+```
+
+It fails after 6.7s:
+
+```json
+{"error":"credit-check-service unreachable after 3 attempts: The operation was aborted due to timeout"}
+```
+
+The deployed `application-service` forwarded the `baggage` header, `credit-check-service` stole the request to your local copy on the strength of it, and your copy met the injected Postgres latency. Five seconds per read is well past the two second per-attempt timeout in `getCreditScore`, so the retries that carried it through scenario 1 cannot carry it through this.
+
+Send the same request without the header and it is approved in around 10ms, because every hop then stays in the cluster. The fault follows your session exactly as far as your session reaches, and no further.
 
 Clean up rules any time with:
 
