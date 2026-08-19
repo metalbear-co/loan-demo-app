@@ -1,5 +1,5 @@
 {
-  "name": "credit-check-service latency within the retry budget",
+  "name": "credit-check-service latency under the client timeout",
   "priority": 0,
   "selector": {
     "upstream": "credit-check-service.loan-demo.svc.cluster.local:8080",

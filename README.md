@@ -113,7 +113,7 @@ Open `http://localhost:3000` and submit a known id_number (e.g. `1001`) to confi
 
 ### 1. The resilient path
 
-Slow `credit-check-service` down, but stay inside what `getCreditScore` is built to absorb:
+Slow `credit-check-service` down, but stay under the two second timeout `getCreditScore` sets on each attempt:
 
 ```bash
 mirrord chaos add -s $SESSION_ID -f ../chaos-rules/01-credit-check-resilient.json
