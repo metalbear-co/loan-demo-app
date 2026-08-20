@@ -119,7 +119,7 @@ Slow `credit-check-service` down, but stay under the two second timeout `getCred
 mirrord chaos add -s $SESSION_ID -f ../chaos-rules/01-credit-check-resilient.json
 ```
 
-Submit the form again. It still succeeds, just slower, because 1200ms per read sits under the client's 2s per-attempt timeout. Watch `application-service`'s console, or check `mirrord ui` for the traffic.
+Submit the form again. It still succeeds, just slower, because 1200ms sits under the client's 2s per-attempt timeout. Watch `application-service`'s console, or check `mirrord ui` for the traffic.
 
 Now push the same dependency past what any retry policy can absorb:
 
@@ -204,5 +204,5 @@ mirrord chaos delete -s $SESSION_ID
 
 Two things about how rules are evaluated will otherwise look like bugs:
 
-- **Latency is applied per read, not per request.** A rule with `read_ms: 1200` does not add 1.2s to a request. A request that performs several reads pays the latency on each one, so `read_ms: 5000` against the Postgres call in scenario 4 lands at roughly 10s in practice. Set the number by measuring the effect you want, not by arithmetic.
-- **`percentage` applies per matched connection, not per request.** A rule at `percentage: 30` affects noticeably more than 30% of requests when a request opens more than one matching connection. In scenario 3 it works out closer to half.
+- **A latency value is charged more than once per request.** Opening a connection costs `read_ms` and `write_ms` added together (mirrord sums both directions for the connect itself), and then every read pays `read_ms` again and every write pays `write_ms` again. So `read_ms: 5000` against the Postgres call in scenario 4 lands at roughly 10s: 5s to open the connection, 5s on the read. The same rule adds nothing on a pooled connection that is already open. Set the number by measuring the effect you want, not by arithmetic.
+- **`percentage` is rolled per operation, not per request or per connection.** Every connect, read and write that a rule matches gets its own independent roll, so the share of affected requests does not track the configured number. Two runs of scenario 3 at `percentage: 30` gave four slow responses out of twelve, and six.
