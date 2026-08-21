@@ -52,6 +52,11 @@ app.post("/apply", async (req, res) => {
     res.status(400).json({ error: "id_number is required" });
     return;
   }
+  // Ids are numeric, and this value is interpolated into downstream request URLs.
+  if (!/^[0-9]{1,32}$/.test(idNumber)) {
+    res.status(400).json({ error: "id_number must be digits" });
+    return;
+  }
   if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
     res.status(400).json({ error: "amount must be a positive number" });
     return;

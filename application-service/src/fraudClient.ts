@@ -14,7 +14,7 @@ export async function getFraudRisk(
   idNumber: string,
   forwardHeaders: Record<string, string> = {}
 ): Promise<FraudRisk | null> {
-  const res = await fetch(`${FRAUD_SERVICE_URL}/fraud/${idNumber}`, { headers: forwardHeaders });
+  const res = await fetch(`${FRAUD_SERVICE_URL}/fraud/${encodeURIComponent(idNumber)}`, { headers: forwardHeaders });
 
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`fraud-check-service responded ${res.status}`);

@@ -28,7 +28,7 @@ export async function getCreditScore(
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const res = await fetch(`${CREDIT_SERVICE_URL}/credit/${idNumber}`, {
+      const res = await fetch(`${CREDIT_SERVICE_URL}/credit/${encodeURIComponent(idNumber)}`, {
         headers: forwardHeaders,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
