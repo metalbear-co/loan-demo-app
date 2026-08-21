@@ -194,6 +194,43 @@ The deployed `application-service` forwarded the `baggage` header, `credit-check
 
 Send the same request without the header and it is approved in around 10ms, because every hop then stays in the cluster. The fault follows your session exactly as far as your session reaches, and no further.
 
+### 5. Fixing the bug, with the fault still applied
+
+Scenarios 2 and 3 show `getFraudRisk` failing because nothing bounds it. Fixing that is a
+two line change, and the point of this scenario is that you can make it without touching the
+rule.
+
+Take the dependency away entirely, so both versions of the client answer immediately and the
+only thing that differs between runs is your code:
+
+```bash
+mirrord chaos delete -s $SESSION_ID
+mirrord chaos add -s $SESSION_ID -f ../chaos-rules/06-fraud-check-outage.json
+```
+
+Submit the form. The application fails outright, because an unbounded call to a dependency
+that resets has nothing to fall back on.
+
+Now bound the call and give it a defined answer for when the bound is exceeded, in
+`application-service/src/fraudClient.ts`:
+
+```ts
+const res = await fetch(`${FRAUD_SERVICE_URL}/fraud/${idNumber}`, {
+  signal: AbortSignal.timeout(TIMEOUT_MS),
+});
+```
+
+```ts
+return { id_number: idNumber, risk: "unknown" };
+```
+
+`/apply` turns an unknown rating into a manual review rather than an approve or deny, which
+is the right business answer: not approved, not denied, escalated. Submit the form again and
+you get a decision instead of an error, with the same rule still in place.
+
+The finished version of this client is on the `resilient-fraud-client` branch if you would
+rather read it than write it.
+
 Clean up rules any time with:
 
 ```bash
@@ -204,5 +241,5 @@ mirrord chaos delete -s $SESSION_ID
 
 Two things about how rules are evaluated will otherwise look like bugs:
 
-- **A latency value is charged more than once per request.** Opening a connection costs `read_ms` and `write_ms` added together (mirrord sums both directions for the connect itself), and then every read pays `read_ms` again and every write pays `write_ms` again. So `read_ms: 5000` against the Postgres call in scenario 4 lands at roughly 10s: 5s to open the connection, 5s on the read. The same rule adds nothing on a pooled connection that is already open. Set the number by measuring the effect you want, not by arithmetic.
+- **A latency value is charged per operation, not per request.** Every read pays `read_ms` and every write pays `write_ms`, so a request that reads several times pays the delay on each one. That is why `read_ms: 3000` against the Postgres call in scenario 4 lands at roughly 6s rather than 3s. Set the number by measuring the effect you want, not by arithmetic.
 - **`percentage` is rolled per operation, not per request or per connection.** Every connect, read and write that a rule matches gets its own independent roll, so the share of affected requests does not track the configured number. Two runs of scenario 3 at `percentage: 30` gave four slow responses out of twelve, and six.
