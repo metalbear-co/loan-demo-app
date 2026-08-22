@@ -52,7 +52,9 @@ app.post("/apply", async (req, res) => {
     res.status(400).json({ error: "id_number is required" });
     return;
   }
-  // Ids are numeric, and this value is interpolated into downstream request URLs.
+  // Ids are numeric. Rejecting anything else keeps a request-controlled value out of
+  // the URLs the downstream clients build, which would otherwise be a server-side
+  // request forgery risk. Those clients encode the value as well.
   if (!/^[0-9]{1,32}$/.test(idNumber)) {
     res.status(400).json({ error: "id_number must be digits" });
     return;

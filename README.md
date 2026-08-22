@@ -59,7 +59,7 @@ This just proves the app works end to end before you deal with the cluster.
 
 ## Deploy to a cluster
 
-Any Kubernetes cluster works, including a local kind cluster. The chaos scenarios below do not need the Ingress or an ingress controller, because you reach the app through the local process rather than through the cluster.
+Any Kubernetes cluster works, including a local kind cluster. The chaos scenarios below do not need the Ingress or an ingress controller, because you reach the app with `kubectl port-forward` to its Service.
 
 1. Deploy. The images referenced by `k8s/kustomization.yaml` are already published, so this works without building anything:
 
@@ -68,12 +68,7 @@ Any Kubernetes cluster works, including a local kind cluster. The chaos scenario
    kubectl -n loan-demo get pods -w
    ```
 
-   Postgres seeds itself automatically on first boot (`/docker-entrypoint-initdb.d`). Redis is seeded by the `redis-seed` Job. If it errors because Redis wasn't ready yet, just re-run it:
-
-   ```bash
-   kubectl -n loan-demo delete job redis-seed
-   kubectl apply -n loan-demo -f k8s/redis-seed-job.yaml
-   ```
+   Postgres seeds itself automatically on first boot (`/docker-entrypoint-initdb.d`). Redis is seeded by the `redis-seed` Job, which waits for Redis to accept connections before it runs and retries if it still fails, so it needs no intervention.
 
 2. Only if you change service code, or your nodes are arm64: build and push your own images, then point `k8s/kustomization.yaml`'s `images:` section at them. The published images are `linux/amd64`, so on an arm64 cluster (including kind on an Apple Silicon Mac) build locally instead:
 
@@ -97,7 +92,7 @@ npm install
 mirrord exec -f mirrord.json -- npm run dev
 ```
 
-Every chaos command needs the session ID. mirrord prints it when it is attached to a terminal, but not when output is piped or when the session is started from an IDE, so the reliable way to get it is:
+Every chaos command needs the session ID. `mirrord exec` prints it on startup, and `mirrord session list` will show it at any point after that:
 
 ```bash
 mirrord session list
@@ -242,4 +237,4 @@ mirrord chaos delete -s $SESSION_ID
 Two things about how rules are evaluated will otherwise look like bugs:
 
 - **A latency value is charged per operation, not per request.** Every read pays `read_ms` and every write pays `write_ms`, so a request that reads several times pays the delay on each one. That is why `read_ms: 3000` against the Postgres call in scenario 4 lands at roughly 6s rather than 3s. Set the number by measuring the effect you want, not by arithmetic.
-- **`percentage` is rolled per operation, not per request or per connection.** Every connect, read and write that a rule matches gets its own independent roll, so the share of affected requests does not track the configured number. Two runs of scenario 3 at `percentage: 30` gave four slow responses out of twelve, and six.
+- **`percentage` is evaluated per operation, not per request or per connection.** Every connect, read and write that a rule matches is decided on its own, so the share of affected requests does not track the configured number. Two runs of scenario 3 at `percentage: 30` gave four slow responses out of twelve, and six.
