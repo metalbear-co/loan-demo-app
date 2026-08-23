@@ -18,9 +18,6 @@ def health():
     return {"status": "ok"}
 
 
-# This is the "fragile" side of the demo: application-service calls this
-# endpoint with a plain fetch, no timeout, no retry. The interesting chaos
-# target is the TCP connection this handler makes to Redis.
 @app.get("/fraud/{id_number}")
 def fraud(id_number: str):
     risk = r.get(f"fraud:{id_number}")

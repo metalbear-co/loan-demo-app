@@ -14,11 +14,9 @@ export interface CreditScore {
 }
 
 /**
- * The "resilient" outgoing call in this demo: bounded per-attempt timeout
- * plus retry with exponential backoff. This absorbs latency that stays under
- * TIMEOUT_MS, and faults that are intermittent enough for a later attempt to
- * get through. A dependency that fails every attempt still surfaces as an
- * error here, just later, which is the limit of what retries can do.
+ * Fetches a credit score. Each attempt is bounded at TIMEOUT_MS and failed
+ * attempts are retried up to MAX_ATTEMPTS with exponential backoff. Exhausting
+ * every attempt throws.
  */
 export async function getCreditScore(
   idNumber: string,

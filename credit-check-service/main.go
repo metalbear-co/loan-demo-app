@@ -62,9 +62,6 @@ func main() {
 		c.Status(http.StatusOK)
 	})
 
-	// This is the "resilient" side of the demo: application-service calls this
-	// endpoint with a timeout and retries. The interesting chaos target is the
-	// TCP connection this handler makes to Postgres.
 	router.GET("/credit/:id_number", func(c *gin.Context) {
 		idNumber := c.Param("id_number")
 

@@ -5,11 +5,6 @@ export interface FraudRisk {
   risk: "low" | "medium" | "high";
 }
 
-/**
- * A plain fetch, no timeout, no retry. If fraud-check-service is slow, this
- * call just waits as long as it takes - the missing safety net here is at
- * the UI layer (see public/index.html), not this client.
- */
 export async function getFraudRisk(
   idNumber: string,
   forwardHeaders: Record<string, string> = {}
