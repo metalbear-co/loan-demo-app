@@ -30,6 +30,20 @@ app.get("/health", (_req, res) => {
   res.sendStatus(200);
 });
 
+// W3C context headers are forwarded to downstream services so that a mirrord
+// session key set on the inbound request keeps identifying the same session on
+// every hop it reaches.
+const SESSION_HEADERS = ["baggage", "tracestate", "traceparent"];
+
+function sessionHeaders(req: express.Request): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of SESSION_HEADERS) {
+    const value = req.headers[name];
+    if (typeof value === "string") out[name] = value;
+  }
+  return out;
+}
+
 app.post("/apply", async (req, res) => {
   const idNumber = String(req.body?.id_number ?? "").trim();
   const requestedAmount = Number(req.body?.amount);
@@ -38,13 +52,24 @@ app.post("/apply", async (req, res) => {
     res.status(400).json({ error: "id_number is required" });
     return;
   }
+  // Ids are numeric. Rejecting anything else keeps a request-controlled value out of
+  // the URLs the downstream clients build, which would otherwise be a server-side
+  // request forgery risk. Those clients encode the value as well.
+  if (!/^[0-9]{1,32}$/.test(idNumber)) {
+    res.status(400).json({ error: "id_number must be digits" });
+    return;
+  }
   if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
     res.status(400).json({ error: "amount must be a positive number" });
     return;
   }
 
   try {
-    const [credit, fraud] = await Promise.all([getCreditScore(idNumber), getFraudRisk(idNumber)]);
+    const forward = sessionHeaders(req);
+    const [credit, fraud] = await Promise.all([
+      getCreditScore(idNumber, forward),
+      getFraudRisk(idNumber, forward),
+    ]);
 
     if (!credit || !fraud) {
       res.status(404).json({ error: `no records found for id_number ${idNumber}` });

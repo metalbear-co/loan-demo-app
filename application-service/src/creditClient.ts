@@ -15,15 +15,21 @@ export interface CreditScore {
 
 /**
  * The "resilient" outgoing call in this demo: bounded per-attempt timeout
- * plus retry with exponential backoff. Chaos rules on credit-check-service
- * should still let this succeed, just slower.
+ * plus retry with exponential backoff. This absorbs latency that stays under
+ * TIMEOUT_MS, and faults that are intermittent enough for a later attempt to
+ * get through. A dependency that fails every attempt still surfaces as an
+ * error here, just later, which is the limit of what retries can do.
  */
-export async function getCreditScore(idNumber: string): Promise<CreditScore | null> {
+export async function getCreditScore(
+  idNumber: string,
+  forwardHeaders: Record<string, string> = {}
+): Promise<CreditScore | null> {
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const res = await fetch(`${CREDIT_SERVICE_URL}/credit/${idNumber}`, {
+      const res = await fetch(`${CREDIT_SERVICE_URL}/credit/${encodeURIComponent(idNumber)}`, {
+        headers: forwardHeaders,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
 

@@ -16,11 +16,11 @@ resources:
 
 images:
   - name: credit-check-service
-    newName: docker.io/rinkiyakedad/loan-chaos-demo-credit-check-service
+    newName: ghcr.io/metalbear-co/loan-chaos-demo-credit-check-service
     newTag: latest
   - name: fraud-check-service
-    newName: docker.io/rinkiyakedad/loan-chaos-demo-fraud-check-service
+    newName: ghcr.io/metalbear-co/loan-chaos-demo-fraud-check-service
     newTag: latest
   - name: application-service
-    newName: docker.io/rinkiyakedad/loan-chaos-demo-application-service
+    newName: ghcr.io/metalbear-co/loan-chaos-demo-application-service
     newTag: latest
